@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>L3 management – Group 3</title>
+  <style>
+    :root{
+      --bg:#f3f4f6; --card:#fff; --accent:#10a37f; --muted:#6b7280; --dark:#0f172a;
+      --radius:14px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+    body{background:var(--bg);color:var(--dark);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px}
+    .app{width:100%;max-width:1100px;background:transparent;display:grid;grid-template-columns:1fr 420px;gap:20px}
+    @media(max-width:900px){.app{grid-template-columns:1fr;}}
+    .card{background:var(--card);border-radius:var(--radius);padding:18px;box-shadow:0 14px 40px rgba(15,23,42,0.06);border:1px solid #e8eef0}
+    .hidden{display:none}
+    .btn{background:var(--accent);color:#ecfdf5;border:none;padding:8px 12px;border-radius:999px;cursor:pointer}
+    .btn-ghost{background:transparent;border:1px solid #e6edf0;padding:8px 12px;border-radius:999px;cursor:pointer}
+    .small{font-size:13px;color:var(--muted)}
+    .title{font-weight:700;font-size:18px;margin-bottom:6px}
+    .library-list{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+    .lib-item{padding:10px;border-radius:12px;background:#f9fafb;border:1px solid #eceff1;display:flex;justify-content:space-between;align-items:center}
+    .chat{display:flex;flex-direction:column;gap:8px;height:260px}
+    .messages{flex:1;padding:10px;border-radius:12px;background:#fff;border:1px solid #eef2f6;overflow:auto}
+    .msg{display:inline-block;padding:8px 10px;border-radius:10px;margin-bottom:8px;max-width:75%;font-size:13px}
+    .msg.me{margin-left:auto;background:#dcfce7}
+    .msg.other{margin-right:auto;background:#eef2f6}
+    .input{flex:1;padding:10px;border-radius:999px;border:1px solid #e8eef0;background:#f9fafb}
+    .field input{padding:10px;border-radius:8px;border:1px solid #e8eef0;background:#f9fafb;width:100%}
+    .upload-row{display:flex;gap:8px;align-items:center}
+    .meta{font-size:12px;color:var(--muted)}
+  </style>
+
+  <!-- Firebase (compat CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script>
+</head>
+<body>
+  <div class="app">
+    <!-- LEFT: Workspace (visible AFTER login) -->
+    <div id="leftPanel" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div>
+          <div class="title">L3 management – Group 3</div>
+          <div class="small">مرحبًا <span id="userEmail">—</span></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="btnNewSummary" class="btn-ghost">رفع ملف جديد</button>
+          <button id="btnSignOut" class="btn">خروج</button>
+        </div>
+      </div>
+
+      <!-- Library card -->
+      <div class="card" style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div style="font-weight:600">مخزن الملخصات والبحوث</div>
+          <div class="meta">مضاف بواسطة الأعضاء</div>
+        </div>
+
+        <div class="upload-row" style="margin-bottom:10px">
+          <input id="fileInput" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" style="display:none" />
+          <span class="small">اضغط "رفع ملف جديد" لاختيار ملف PDF أو DOCX</span>
+        </div>
+
+        <div id="libraryList" class="library-list">
+          <div class="small meta">لا توجد ملفات بعد — أضف أول ملف</div>
+        </div>
+      </div>
+
+      <!-- Chat card -->
+      <div class="card">
+        <div style="font-weight:600;margin-bottom:8px">الدردشة الجماعية</div>
+        <div class="chat">
+          <div id="messages" class="messages"></div>
+          <div style="display:flex;gap:8px">
+            <input id="chatInput" class="input" placeholder="اكتب رسالة..." />
+            <button id="sendBtn" class="btn">إرسال</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Auth card (Landing) -->
+    <div id="authWrap" class="card">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:6px">
+        <div style="width:52px;height:52px;border-radius:999px;background:linear-gradient(135deg,#22c55e,#0f766e);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700">G3</div>
+        <div>
+          <div style="font-weight:700">L3 management – Group 3</div>
+          <div class="small">منصة الملخصات، البحوث، والدردشة الجماعية</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="small">الرجاء تسجيل الدخول للوصول إلى محتوى المجموعة</div>
+
+      <div style="display:flex;gap:8px;margin-top:12px;background:#f3f4f6;padding:6px;border-radius:999px">
+        <button id="tabSignIn" class="tab active" style="flex:1;padding:8px;border-radius:999px;background:#fff;color:var(--accent);">تسجيل الدخول</button>
+        <button id="tabSignUp" class="tab" style="flex:1;padding:8px;border-radius:999px;">إنشاء حساب</button>
+      </div>
+
+      <div id="formSignIn" style="margin-top:12px">
+        <div class="field" style="margin-bottom:8px"><label class="small">البريد الجامعي</label><input id="emailSignIn" type="email" placeholder="example@univ.dz" /></div>
+        <div class="field" style="margin-bottom:8px"><label class="small">كلمة المرور</label><input id="passSignIn" type="password" placeholder="••••••" /></div>
+        <div style="display:flex;gap:8px">
+          <button id="btnSignIn" class="btn">دخول</button>
+          <button id="btnForgot" class="btn-ghost">نسيت كلمة السر</button>
+        </div>
+        <div id="signInErr" class="small" style="color:#c0392b;margin-top:8px"></div>
+      </div>
+
+      <div id="formSignUp" class="hidden" style="margin-top:12px">
+        <div class="field" style="margin-bottom:8px"><label class="small">الاسم (اختياري)</label><input id="nameSignUp" type="text" placeholder="اسمك" /></div>
+        <div class="field" style="margin-bottom:8px"><label class="small">البريد الجامعي</label><input id="emailSignUp" type="email" placeholder="example@univ.dz" /></div>
+        <div class="field" style="margin-bottom:8px"><label class="small">كلمة المرور</label><input id="passSignUp" type="password" placeholder="••••••" /></div>
+        <div style="display:flex;gap:8px">
+          <button id="btnSignUp" class="btn">إنشاء حساب</button>
+        </div>
+        <div id="signUpErr" class="small" style="color:#c0392b;margin-top:8px"></div>
+      </div>
+
+      <div style="margin-top:12px" class="small meta">
+        ملاحظة: التطبيق يستخدم Firebase Auth و Firestore و Storage. تأكد من تفعيل Email/Password و Firestore و Storage في Console.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /********** firebaseConfig مملوء بالقيم التي جمعتها من Console **********/
+    const firebaseConfig = {
+      apiKey: "AIzaSyB6Lfb-iuvXTxKJGNewYMis69Ntd443Jjc",
+      authDomain: "group-3-d03ca.firebaseapp.com",
+      projectId: "group-3-d03ca",
+      storageBucket: "group-3-d03ca.firebasestorage.app",
+      messagingSenderId: "917002046512",
+      appId: "1:917002046512:web:52eca8ecd14a54b34831f5",
+      measurementId: "G-49TKHKG5ST"
+    };
+
+    // تهيئة Firebase (compat)
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    // عناصر الواجهة
+    const authWrap = document.getElementById('authWrap');
+    const leftPanel = document.getElementById('leftPanel');
+    const userEmailSpan = document.getElementById('userEmail');
+
+    const tabSignIn = document.getElementById('tabSignIn');
+    const tabSignUp = document.getElementById('tabSignUp');
+
+    const formSignIn = document.getElementById('formSignIn');
+    const formSignUp = document.getElementById('formSignUp');
+
+    const emailSignIn = document.getElementById('emailSignIn');
+    const passSignIn = document.getElementById('passSignIn');
+    const signInErr = document.getElementById('signInErr');
+
+    const emailSignUp = document.getElementById('emailSignUp');
+    const passSignUp = document.getElementById('passSignUp');
+    const nameSignUp = document.getElementById('nameSignUp');
+    const signUpErr = document.getElementById('signUpErr');
+
+    const btnSignUp = document.getElementById('btnSignUp');
+    const btnSignIn = document.getElementById('btnSignIn');
+    const btnSignOut = document.getElementById('btnSignOut');
+    const btnForgot = document.getElementById('btnForgot');
+
+    const messagesDiv = document.getElementById('messages');
+    const chatInput = document.getElementById('chatInput');
+    const sendBtn = document.getElementById('sendBtn');
+
+    const libraryList = document.getElementById('libraryList');
+    const btnNewSummary = document.getElementById('btnNewSummary');
+    const fileInput = document.getElementById('fileInput');
+
+    // تبويبات
+    tabSignIn.addEventListener('click', () => {
+      tabSignIn.style.background = '#fff'; tabSignIn.style.color = 'var(--accent)';
+      tabSignUp.style.background = 'transparent'; tabSignUp.style.color = 'initial';
+      formSignIn.classList.remove('hidden'); formSignUp.classList.add('hidden');
+    });
+    tabSignUp.addEventListener('click', () => {
+      tabSignUp.style.background = '#fff'; tabSignUp.style.color = 'var(--accent)';
+      tabSignIn.style.background = 'transparent'; tabSignIn.style.color = 'initial';
+      formSignUp.classList.remove('hidden'); formSignIn.classList.add('hidden');
+    });
+
+    // إنشاء مستخدم
+    btnSignUp.addEventListener('click', async () => {
+      signUpErr.textContent = '';
+      const email = emailSignUp.value.trim();
+      const pass = passSignUp.value;
+      const name = nameSignUp.value.trim();
+      if (!email || !pass) { signUpErr.textContent = 'يرجى إدخال البريد وكلمة المرور.'; return; }
+      try {
+        const cred = await auth.createUserWithEmailAndPassword(email, pass);
+        const user = cred.user;
+        await db.collection('users').doc(user.uid).set({ displayName: name || null, email });
+        // Optionally send email verification
+        // await user.sendEmailVerification();
+      } catch (err) {
+        signUpErr.textContent = err.message;
+      }
+    });
+
+    // تسجيل دخول
+    btnSignIn.addEventListener('click', async () => {
+      signInErr.textContent = '';
+      const email = emailSignIn.value.trim();
+      const pass = passSignIn.value;
+      if (!email || !pass) { signInErr.textContent = 'يرجى إدخال البريد وكلمة المرور.'; return; }
+      try {
+        await auth.signInWithEmailAndPassword(email, pass);
+      } catch (err) {
+        signInErr.textContent = err.message;
+      }
+    });
+
+    btnForgot.addEventListener('click', async () => {
+      const email = emailSignIn.value.trim() || prompt('اكتب بريدك لاستعادة كلمة المرور:');
+      if (!email) return alert('البريد مطلوب لإرسال رابط استعادة.');
+      try {
+        await auth.sendPasswordResetEmail(email);
+        alert('تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك.');
+      } catch (err) {
+        alert('خطأ: ' + err.message);
+      }
+    });
+
+    btnSignOut.addEventListener('click', () => auth.signOut());
+
+    // حالة المصادقة
+    auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        authWrap.classList.add('hidden');
+        leftPanel.classList.remove('hidden');
+        userEmailSpan.textContent = user.email;
+        loadLibrary();
+        listenChat();
+      } else {
+        authWrap.classList.remove('hidden');
+        leftPanel.classList.add('hidden');
+        libraryList.innerHTML = '';
+        messagesDiv.innerHTML = '';
+      }
+    });
+
+    // Library: تحميل القائمة
+    async function loadLibrary(){
+      libraryList.innerHTML = '<div class="small meta">جارٍ تحميل...</div>';
+      try {
+        const snapshot = await db.collection('summaries').orderBy('createdAt','desc').limit(50).get();
+        libraryList.innerHTML = '';
+        if (snapshot.empty) {
+          libraryList.innerHTML = '<div class="small meta">لا توجد ملفات بعد — اضغط "رفع ملف جديد"</div>';
+          return;
+        }
+        snapshot.forEach(doc => {
+          const data = doc.data();
+          const el = document.createElement('div');
+          el.className = 'lib-item';
+          const title = escapeHtml(data.title || 'ملف بدون عنوان');
+          const by = escapeHtml(data.by || data.uemail || 'عضو');
+          const time = data.createdAt && data.createdAt.toDate ? new Date(data.createdAt.toDate()).toLocaleString() : '';
+          el.innerHTML = `
+            <div>
+              <div style="font-weight:600">${title}</div>
+              <div class="small">${by} · ${time}</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+              ${data.url ? `<a href="${data.url}" target="_blank" class="btn-ghost" style="padding:6px 10px;border-radius:8px">عرض / تحميل</a>` : `<button class="btn-ghost" onclick="alert('رابط غير متوفر')">عرض</button>`}
+              <div class="meta">${data.size ? Math.round(data.size/1024) + ' KB' : ''}</div>
+            </div>
+          `;
+          libraryList.appendChild(el);
+        });
+      } catch (err) {
+        libraryList.innerHTML = '<div class="small" style="color:#c0392b">خطأ في تحميل المكتبة: '+escapeHtml(err.message)+'</div>';
+      }
+    }
+
+    // رفع ملف: عند الضغط على زر
+    btnNewSummary.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const title = prompt('أدخل عنوان الملف (مثلاً: ملخص محاضرة)') || file.name;
+      const user = auth.currentUser;
+      if (!user) return alert('يجب تسجيل الدخول أولاً.');
+      try {
+        // مسار داخل Storage
+        const path = `summaries/${user.uid}/${Date.now()}_${file.name}`;
+        const storageRef = storage.ref().child(path);
+        const uploadTask = storageRef.put(file);
+        alert('جاري رفع الملف... انتظر حتى ينتهي ثم اضغط OK.');
+        await uploadTask;
+        const url = await storageRef.getDownloadURL();
+        // حفظ ميتاداتا في Firestore
+        await db.collection('summaries').add({
+          title,
+          by: user.displayName || user.email,
+          uemail: user.email,
+          storagePath: path,
+          url,
+          size: file.size,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        alert('تم رفع الملف وحفظ المعلومات.');
+        fileInput.value = '';
+        loadLibrary();
+      } catch (err) {
+        alert('خطأ في الرفع: ' + err.message);
+      }
+    });
+
+    // Chat: استماع لحظي
+    let chatUnsub = null;
+    function listenChat(){
+      messagesDiv.innerHTML = '<div class="small meta">جارٍ الاتصال بالدردشة...</div>';
+      if (chatUnsub) chatUnsub();
+      chatUnsub = db.collection('chat').orderBy('createdAt','asc').limitToLast(200)
+        .onSnapshot(snapshot => {
+          messagesDiv.innerHTML = '';
+          snapshot.forEach(doc => {
+            appendMessage(doc.data());
+          });
+          messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }, err => {
+          messagesDiv.innerHTML = '<div class="small" style="color:#c0392b">خطأ في الدردشة: '+escapeHtml(err.message)+'</div>';
+        });
+    }
+
+    function appendMessage(m){
+      const div = document.createElement('div');
+      const user = auth.currentUser;
+      const own = user && m.uemail === user.email;
+      div.className = 'msg ' + (own ? 'me' : 'other');
+      const time = m.createdAt && m.createdAt.toDate ? new Date(m.createdAt.toDate()).toLocaleTimeString() : '';
+      div.innerHTML = `<div style="font-size:13px">${escapeHtml(m.text)}</div><div class="small" style="margin-top:6px;color:#6b7280;font-size:11px">${escapeHtml(m.by || m.uemail || 'عضو')} · ${time}</div>`;
+      messagesDiv.appendChild(div);
+    }
+
+    // إرسال رسالة
+    sendBtn.addEventListener('click', async () => {
+      const txt = chatInput.value.trim();
+      if (!txt) return;
+      const user = auth.currentUser;
+      try {
+        await db.collection('chat').add({
+          text: txt,
+          by: user.displayName || user.email,
+          uemail: user.email,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        chatInput.value = '';
+      } catch (err) {
+        alert('خطأ في إرسال الرسالة: ' + err.message);
+      }
+    });
+
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBtn.click(); }
+    });
+
+    // هروب HTML بسيط
+    function escapeHtml(s){
+      if (!s && s !== 0) return '';
+      return String(s).replace(/[&<>"'`=\/]/g, function (c) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;",'/':'&#x2F;','`':'&#x60;','=':'&#x3D;'}[c];
+      });
+    }
+
+    // تنبيه إذا كانت firebaseConfig غير مملوءة
+    if (!firebaseConfig || !firebaseConfig.apiKey || firebaseConfig.apiKey === "YOUR_API_KEY") {
+      console.warn('firebaseConfig غير مهيأ — ضع إعدادات مشروع Firebase في الكود لتمكين المصادقة والدردشة والرفع.');
+    }
+  </script>
+</body>
+</html>
